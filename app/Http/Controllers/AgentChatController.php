@@ -75,6 +75,17 @@ class AgentChatController extends Controller
         return redirect()->route('dashboard')->with('success', 'Chat closed.');
     }
 
+    public function markReplied(Chat $chat): RedirectResponse
+    {
+        $this->authorizeAccess($chat);
+        abort_if($chat->status !== 'out_of_hours', 422, 'Chat is not an offline message.');
+
+        $newState = ! $chat->replied;
+        $chat->update(['replied' => $newState]);
+
+        return back()->with('success', 'Marked as '.($newState ? 'replied' : 'pending').'.');
+    }
+
     private function authorizeAccess(Chat $chat): void
     {
         $user = auth()->user();

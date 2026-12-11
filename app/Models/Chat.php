@@ -12,6 +12,7 @@ class Chat extends Model
         'desk_id',
         'agent_id',
         'status',
+        'replied',
         'customer_name',
         'customer_email',
         'customer_token',

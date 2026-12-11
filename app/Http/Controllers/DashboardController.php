@@ -37,6 +37,12 @@ class DashboardController extends Controller
                 ->get();
         }
 
-        return view('dashboard', compact('waiting', 'active', 'user'));
+        $offline = Chat::with('desk')
+            ->whereIn('desk_id', $deskIds)
+            ->where('status', 'out_of_hours')
+            ->oldest()
+            ->get();
+
+        return view('dashboard', compact('waiting', 'active', 'offline', 'user'));
     }
 }

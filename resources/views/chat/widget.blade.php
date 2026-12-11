@@ -53,7 +53,7 @@ body{font-family:var(--font);background:#dcdedc;color:var(--ink);-webkit-font-sm
 .sys{align-self:center;font-size:12px;color:var(--ink-soft);background:#e9ebe9;padding:5px 12px;border-radius:999px;margin:8px 0}
 
 /* Messages */
-.msg{display:flex;align-items:flex-end;gap:8px;max-width:82%;animation:pop .18s ease}
+.msg{display:flex;align-items:flex-end;gap:8px;max-width:88%;animation:pop .18s ease}
 .msg.them{align-self:flex-start}
 .msg.me{align-self:flex-end;flex-direction:row-reverse}
 .msg .av{width:26px;height:26px;border-radius:50%;flex-shrink:0;background:#c9cec9;overflow:hidden;visibility:hidden}
@@ -80,18 +80,10 @@ body{font-family:var(--font);background:#dcdedc;color:var(--ink);-webkit-font-sm
 .chip{font:500 14px var(--font);color:var(--green);background:var(--white);border:1.5px solid var(--green);border-radius:999px;padding:8px 14px;cursor:pointer}
 .chip:hover{background:var(--green-tint)}
 
-/* OOH leave-message card (bubble in thread, matches prototype .req) */
-.req{margin:8px 0 0 34px;width:82%;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08);animation:pop .2s ease}
-.req .head{display:flex;align-items:center;gap:8px;padding:12px 14px 6px;font-weight:700;font-size:14px}
-.req .head svg{width:20px;height:20px;color:var(--green);flex-shrink:0}
-.req .hint{padding:0 14px 10px;font-size:12.5px;color:var(--ink-soft)}
-.req label{display:block;padding:0 14px 10px;font-size:12px;color:var(--ink-soft)}
-.req input,.req textarea{display:block;width:100%;margin-top:4px;font:15px var(--font);padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:#fafbfa;color:var(--ink)}
-.req textarea{resize:none;height:72px}
-.req input:focus,.req textarea:focus{outline:2px solid var(--green);border-color:transparent}
-.req .submit{display:block;width:calc(100% - 28px);margin:4px 14px 14px;font:600 15px var(--font);padding:11px;border:0;border-radius:12px;background:var(--green);color:#fff;cursor:pointer}
-.req .submit:disabled{opacity:.4}
-.req.done{opacity:.6;pointer-events:none}
+/* OOH name/email row – shown above composer when out of hours */
+#ooh-fields{display:none;gap:6px;padding:6px 10px 4px;background:var(--white);border-top:1px solid var(--line)}
+#ooh-fields input{flex:1;min-width:0;padding:7px 10px;border:1px solid var(--line);border-radius:10px;font:14px var(--font);background:var(--bg);color:var(--ink);outline:none}
+#ooh-fields input:focus{outline:2px solid var(--green);border-color:transparent}
 
 /* Composer */
 .composer{flex-shrink:0;display:flex;align-items:flex-end;gap:8px;padding:8px 10px 22px;background:var(--white);border-top:1px solid var(--line)}
@@ -188,6 +180,11 @@ body{font-family:var(--font);background:#dcdedc;color:var(--ink);-webkit-font-sm
 
   <div class="thread" id="thread" aria-live="polite"></div>
 
+  <div id="ooh-fields">
+    <input name="ooh-name" type="text" autocomplete="name" placeholder="Your name">
+    <input name="ooh-email" type="email" autocomplete="email" placeholder="Email">
+  </div>
+
   <footer class="composer" id="composer">
     <button class="icon-btn" aria-label="Attachment (coming soon)" disabled style="opacity:.4">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
@@ -216,10 +213,11 @@ body{font-family:var(--font);background:#dcdedc;color:var(--ink);-webkit-font-sm
   var hdrStatus= document.getElementById('hdrStatus');
   var hdrAvatar= document.getElementById('hdrAvatar');
   var menu     = document.getElementById('menu');
-  var chatEl   = document.getElementById('chat');
-  var launcher = document.getElementById('launcher');
+  var chatEl    = document.getElementById('chat');
+  var launcher  = document.getElementById('launcher');
+  var oohFields = document.getElementById('ooh-fields');
 
-  var st = { chatId:null, token:null, lastId:0, agent:null, polling:false };
+  var st = { chatId:null, token:null, lastId:0, agent:null, polling:false, oohDesk:null };
   var lastSide = null, lastGroupAt = 0;
 
   // ---- Utilities ----
@@ -333,7 +331,7 @@ body{font-family:var(--font);background:#dcdedc;color:var(--ink);-webkit-font-sm
 
     say(IS_OPEN
       ? 'Hi 👋 Welcome to Stoneacre. What can we help with?'
-      : 'Hi 👋 Our team are unavailable right now — we\'re open 9am–5pm. Select a department and leave us a message.'
+      : 'Hi 👋 We\'re open 9am–5pm. Choose a department to leave us a message.'
     ).then(function() {
       showChips(['Sales', 'Service', 'Bodyshop'], selectDesk);
     });
@@ -363,54 +361,35 @@ body{font-family:var(--font);background:#dcdedc;color:var(--ink);-webkit-font-sm
       });
   }
 
+  function getOohValid() {
+    var nameIn  = oohFields.querySelector('[name="ooh-name"]');
+    var emailIn = oohFields.querySelector('[name="ooh-email"]');
+    return !!(nameIn.value.trim() && emailIn.value.trim() && input.value.trim());
+  }
+
   function showOohForm(desk) {
-    var composer = document.getElementById('composer');
-    var foot     = document.querySelector('.foot');
+    var nameIn  = oohFields.querySelector('[name="ooh-name"]');
+    var emailIn = oohFields.querySelector('[name="ooh-email"]');
 
-    composer.style.display = 'none';
-    foot.style.display     = 'none';
+    oohFields.style.display = 'flex';
+    input.disabled = false;
+    input.placeholder = 'Leave a message for ' + desk + '…';
+    sendBtn.disabled = true;
+    st.oohDesk = desk;
 
-    var c = document.createElement('div'); c.className = 'req';
-    c.innerHTML =
-      '<div class="head">' +
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/></svg>' +
-        'Leave a message for the ' + desk + ' team' +
-      '</div>' +
-      '<div class="hint">We\'ll get back to you during working hours (9am–5pm).</div>' +
-      '<label>Name<input name="ooh-name" type="text" autocomplete="name" placeholder="Your name"></label>' +
-      '<label>Email<input name="ooh-email" type="email" autocomplete="email" placeholder="your@email.com"></label>' +
-      '<label>Message<textarea name="ooh-msg" placeholder="How can we help?"></textarea></label>' +
-      '<button class="submit" disabled>Send message</button>';
-
-    var btn    = c.querySelector('.submit');
-    var nameIn = c.querySelector('[name="ooh-name"]');
-    var emailIn= c.querySelector('[name="ooh-email"]');
-    var msgIn  = c.querySelector('[name="ooh-msg"]');
-
-    function check() {
-      btn.disabled = !(nameIn.value.trim() && emailIn.value.trim() && msgIn.value.trim());
-    }
-    [nameIn, emailIn, msgIn].forEach(function(el){ el.addEventListener('input', check); });
-
-    btn.onclick = function() {
-      btn.disabled = true; btn.textContent = 'Sending…';
-      post('/chat/' + st.chatId + '/leave-message', {
-        token:   st.token,
-        name:    nameIn.value.trim(),
-        email:   emailIn.value.trim(),
-        message: msgIn.value.trim()
-      }).then(function() {
-        c.classList.add('done'); btn.textContent = 'Message sent ✓';
-        foot.style.display = '';
-        addSys('Message received — we\'ll be in touch.');
-      }).catch(function() {
-        btn.disabled = false; btn.textContent = 'Send message';
-        addSys('Something went wrong. Please try again.');
+    [nameIn, emailIn].forEach(function(el) {
+      el.addEventListener('input', function() {
+        sendBtn.disabled = !getOohValid();
       });
-    };
+    });
 
-    thread.appendChild(c);
-    scroll();
+    nameIn.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') { e.preventDefault(); emailIn.focus(); }
+    });
+    emailIn.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') { e.preventDefault(); input.focus(); }
+    });
+
     setTimeout(function() { nameIn.focus(); }, 50);
   }
 
@@ -462,6 +441,30 @@ body{font-family:var(--font);background:#dcdedc;color:var(--ink);-webkit-font-sm
   function sendMsg() {
     var v = input.value.trim();
     if (!v || !st.chatId) return;
+
+    if (st.oohDesk) {
+      var nameIn  = oohFields.querySelector('[name="ooh-name"]');
+      var emailIn = oohFields.querySelector('[name="ooh-email"]');
+      var name    = nameIn.value.trim();
+      var email   = emailIn.value.trim();
+      if (!name || !email) { nameIn.focus(); return; }
+
+      input.disabled = true; sendBtn.disabled = true;
+      post('/chat/' + st.chatId + '/leave-message', {
+        token: st.token, name: name, email: email, message: v,
+      }).then(function() {
+        oohFields.style.display = 'none';
+        input.value = ''; input.disabled = true;
+        input.placeholder = 'Message…';
+        addSys('Message received — we\'ll be in touch.');
+        st.oohDesk = null;
+      }).catch(function() {
+        input.disabled = false; sendBtn.disabled = false;
+        addSys('Something went wrong. Please try again.');
+      });
+      return;
+    }
+
     addMsg('me', v);
     input.value = ''; input.style.height = 'auto'; sendBtn.disabled = true;
     post('/chat/' + st.chatId + '/messages', { message: v, token: st.token })
@@ -470,7 +473,7 @@ body{font-family:var(--font);background:#dcdedc;color:var(--ink);-webkit-font-sm
 
   sendBtn.addEventListener('click', sendMsg);
   input.addEventListener('input', function() {
-    sendBtn.disabled = !input.value.trim();
+    sendBtn.disabled = st.oohDesk ? !getOohValid() : !input.value.trim();
     input.style.height = 'auto';
     input.style.height = Math.min(input.scrollHeight, 110) + 'px';
   });

@@ -25,6 +25,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/chats/{chat}/messages', [AgentChatController::class, 'send'])->name('chat.send');
         Route::get('/chats/{chat}/poll', [AgentChatController::class, 'poll'])->name('chat.poll');
         Route::post('/chats/{chat}/close', [AgentChatController::class, 'close'])->name('chat.close');
+        Route::post('/offline/{chat}/replied', [AgentChatController::class, 'markReplied'])->name('offline.replied');
     });
 
     // Supervisor desk management

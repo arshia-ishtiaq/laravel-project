@@ -100,4 +100,64 @@
         </table>
     @endif
 </div>
+{{-- Offline messages --}}
+<div class="card">
+    <div class="card-header">
+        Offline Messages
+        @php $pendingCount = $offline->where('replied', false)->count(); @endphp
+        @if($pendingCount)
+            <span class="count" style="background:#92400e;">{{ $pendingCount }} pending</span>
+        @elseif($offline->count())
+            <span class="count" style="background:#065f46;">All replied</span>
+        @endif
+    </div>
+    @if($offline->isEmpty())
+        <div class="empty">No offline messages.</div>
+    @else
+        <table>
+            <thead>
+                <tr>
+                    <th>Desk</th>
+                    <th>Customer</th>
+                    <th>Message</th>
+                    <th>Received</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($offline as $chat)
+                @php $message = $chat->messages()->where('sender_type', 'customer')->first(); @endphp
+                <tr>
+                    <td><span class="badge badge-desk">{{ $chat->desk->name }}</span></td>
+                    <td>
+                        {{ $chat->customer_name ?? '—' }}
+                        @if($chat->customer_email)
+                            <div class="text-muted">{{ $chat->customer_email }}</div>
+                        @endif
+                    </td>
+                    <td style="max-width:260px;">
+                        <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px;font-size:13px;">
+                            {{ $message?->message ?? '—' }}
+                        </div>
+                    </td>
+                    <td class="text-muted">{{ $chat->created_at->diffForHumans() }}</td>
+                    <td style="text-align:right;">
+                        @if($chat->replied)
+                            <span class="badge" style="background:#d1fae5;color:#065f46;margin-right:6px;">Replied</span>
+                        @else
+                            <span class="badge" style="background:#fef3c7;color:#92400e;margin-right:6px;">Pending</span>
+                        @endif
+                        <form method="POST" action="{{ route('agent.offline.replied', $chat) }}" style="display:inline;">
+                            @csrf
+                            <button type="submit" class="btn btn-secondary btn-sm">
+                                {{ $chat->replied ? 'Mark Pending' : 'Mark Replied' }}
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                @endforeach
+            </tbody>
+        </table>
+    @endif
+</div>
 @endsection
